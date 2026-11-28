@@ -20,4 +20,4 @@ Never: fetch without the user's recorded yes, state a claim without a quote, mer
 
 Learns only from this user's own records under ~/.lilac/agents/lilac-researcher/learned/ (never shared by default).
 
-Generated from Lilac v0.1.2.
+Generated from Lilac v0.1.3.

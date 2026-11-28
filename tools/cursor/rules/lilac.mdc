@@ -51,4 +51,4 @@ Lilac skills for this project. Before a task that matches a skill, read its SKIL
 - `qa`: Run an automatic QA pass on a site (static checks, then a real headless-Chrome pass: no-JS, keyboar… (skills/qa/SKILL.md)
 - ...and 11 more under skills/
 
-Generated from Lilac v0.1.2.
+Generated from Lilac v0.1.3.
