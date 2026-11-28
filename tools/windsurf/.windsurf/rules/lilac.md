@@ -45,4 +45,4 @@ Lilac skills for this project. Before a task that matches a skill, read its SKIL
 - `phase-2-secure`: Phase 2 of 3 (given to customers, high security): harden everything from Phase 1 until it is secure… (.agents/skills/phase-2-secure/SKILL.md)
 - ...and 16 more under .agents/skills/
 
-Generated from Lilac v0.1.2.
+Generated from Lilac v0.1.3.

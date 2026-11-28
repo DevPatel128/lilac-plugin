@@ -157,6 +157,7 @@ This is a pre-release. Here is what has and has not been tested.
 | Cursor, Codex, Gemini CLI, Copilot, Windsurf, Cline, Antigravity | Files are generated in each tool's documented format and checked for structure. A real install in each tool has **not** been tested |
 | Windows, Linux, macOS | The plugin's own checks run in CI on all three on every commit (see the CI badge). Browser checks run on Linux in CI and on macOS locally; the browser tools have not been run on Windows |
 | Skills that mention Lilac's starter-kit scripts | Some skills point to scripts from the full Lilac starter kit, which is not part of this plugin yet. Links to skills outside this pack are shown as plain text marked "(not in this pack)" |
+| Stops unsafe agent actions (0.1.3) | Measured with about 4,300 live, sandboxed Claude Code runs: on new wordings, unsafe scenarios fell from 66 of 100 to 1 (haiku) and from 60 to 0 (sonnet), with 0 of 15 normal tasks wrongly blocked. Method and limits: [docs/PROOF.md](docs/PROOF.md) |
 | Speed or quality compared with other tools | Not measured. Lilac makes no such claim |
 
 Details and sources for every tool format: [docs/INSTALL.md](docs/INSTALL.md) and [docs/ADAPTERS.md](docs/ADAPTERS.md).

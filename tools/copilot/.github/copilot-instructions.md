@@ -44,4 +44,4 @@ Lilac skills for this project. Before a task that matches a skill, read its SKIL
 - `privacy-analytics`: Audit third-party embeds, add a fair consent banner only if needed, and wire analytics to the brief… (.github/skills/privacy-analytics/SKILL.md)
 - ...and 13 more under .github/skills/
 
-Generated from Lilac v0.1.2.
+Generated from Lilac v0.1.3.
