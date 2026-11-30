@@ -28,6 +28,7 @@ import { join, relative, resolve, extname, sep, normalize } from 'node:path';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
+import { removeChromeScratch, exitOnSignal } from './chrome-scratch.mjs';
 
 const args = process.argv.slice(2);
 const flag = (n) => { const i = args.indexOf(n); return i < 0 ? null : args[i + 1]; };
@@ -70,10 +71,11 @@ let chrome = null, server = null, tmp = null;
 const cleanup = () => {
   try { server?.closeAllConnections?.(); server?.close(); } catch {}
   try { if (chrome?.pid) process.kill(process.platform === 'win32' ? chrome.pid : -chrome.pid, 'SIGKILL'); } catch {}
+  if (tmp) removeChromeScratch(tmp);
   try { if (tmp) rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {}
 };
 process.on('exit', cleanup);
-for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(130));
+exitOnSignal(() => chrome);
 process.on('uncaughtException', (e) => { console.error('controls-test: internal error: ' + redact(e?.stack ?? e)); process.exit(2); });
 
 // ---- static server (127.0.0.1, random port, refuses path escape) ----

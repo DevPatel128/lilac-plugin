@@ -13,4 +13,4 @@ Run the selection locally (offline):
 
 Workflow: `.github/workflows/knowledge-refresh.yml`. The research step is a placeholder that fails closed until `ANTHROPIC_API_KEY` is set as a repository secret and the agent step is wired. Never put the key in the repo.
 
-Scheduled workflows in public repos are paused by GitHub after 60 days without activity. Re-enable: Actions tab, "knowledge-refresh", Enable workflow (or `gh workflow enable knowledge-refresh.yml`).
+The workflow runs only when started by hand (`gh workflow run knowledge-refresh.yml`, meant once a week): repository workflows may run only on pull requests and manual dispatch, to save Actions minutes, and `check.yml` enforces that.

@@ -23,6 +23,7 @@ import { createServer } from 'node:http';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { tmpdir, homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { removeChromeScratch, exitOnSignal } from './chrome-scratch.mjs';
 
 const args = process.argv.slice(2);
 const cmd = args[0];
@@ -105,10 +106,10 @@ const mkTmp = () => { const d = mkdtempSync(join(tmpdir(), 'lilac-change-')); tm
 const cleanup = () => {
   try { server?.closeAllConnections?.(); server?.close(); } catch {}
   try { if (chrome?.pid) process.kill(process.platform === 'win32' ? chrome.pid : -chrome.pid, 'SIGKILL'); } catch {}
-  for (const d of tmps) try { rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {}
+  for (const d of tmps) try { removeChromeScratch(d); rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {}
 };
 process.on('exit', cleanup);
-for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(130));
+exitOnSignal(() => chrome);
 process.on('uncaughtException', (e) => { console.error('change: internal error: ' + (e?.stack ?? e)); process.exit(2); });
 
 // ---- Chrome like qa-browser.mjs: $CHROME (must exist), macOS app, PATH names, Windows Chrome/Edge ----
@@ -137,12 +138,13 @@ async function openBrowser(site, shotsDir) {
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const origin = `http://127.0.0.1:${server.address().port}`;
-  const udd = join(mkTmp(), 'profile'); mkdirSync(udd, { mode: 0o700 });
+  const ctmpRoot = mkTmp(), udd = join(ctmpRoot, 'profile'); mkdirSync(udd, { mode: 0o700 });
+  const ctmp = join(ctmpRoot, 'chrome-tmp'); mkdirSync(ctmp, { mode: 0o700 }); // Chrome's own scratch (com.google.Chrome.*) lands inside tmp, not the user's TMPDIR (L-0033)
   // Second wall besides Fetch interception: the resolver fails every host except literal 127.0.0.1 (covers iframes, workers, prefetch).
-  chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', ...(process.env.LILAC_CHROME_NO_SANDBOX === '1' ? ['--no-sandbox'] : []), '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', '--hide-scrollbars', '--no-first-run', '--disable-extensions', '--mute-audio', '--remote-debugging-port=0', `--user-data-dir=${udd}`, 'about:blank'], { stdio: 'ignore', detached: process.platform !== 'win32' });
+  chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', ...(process.env.LILAC_CHROME_NO_SANDBOX === '1' ? ['--no-sandbox'] : []), '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', '--hide-scrollbars', '--no-first-run', '--disable-extensions', '--mute-audio', '--remote-debugging-port=0', `--user-data-dir=${udd}`, 'about:blank'], { stdio: 'ignore', detached: process.platform !== 'win32', env: { ...process.env, TMPDIR: ctmp, TMP: ctmp, TEMP: ctmp } });
   chrome.on('error', () => {});
   let port = 0;
-  for (let i = 0; i < 100 && !port; i++) { try { port = Number(readFileSync(join(udd, 'DevToolsActivePort'), 'utf8').split('\n')[0]); } catch { await sleep(100); } }
+  for (let i = 0; i < 300 && !port; i++) { try { port = Number(readFileSync(join(udd, 'DevToolsActivePort'), 'utf8').split('\n')[0]); } catch { await sleep(100); } } // up to 30 s: a busy CI runner can take over 10 s to start Chrome
   if (!port) throw new Error('Chrome did not start');
   let wsUrl = null;
   for (let i = 0; i < 50 && !wsUrl; i++) { try { wsUrl = (await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()).webSocketDebuggerUrl; } catch { await sleep(100); } }
