@@ -16,6 +16,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { removeChromeScratch } from './chrome-scratch.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const VERSION = 'content-1';
@@ -313,8 +314,8 @@ ${lines.map((l, i) => `<text x="80" y="${220 + i * 90}" font-family="system-ui, 
     if (!chrome || (!changed && existsSync(pf))) { if (!chrome) continue; pngs++; continue; }
     const tmp = mkdtempSync(join(tmpdir(), 'lilac-og-'));
     writeFileSync(join(tmp, 'p.html'), `<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#2b1d4a}img{display:block;width:1200px;height:630px}</style><img src="${pathToFileURL(sf).href}" alt="">`);
-    spawnSync(chrome, ['--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars', '--window-size=1200,630', `--user-data-dir=${join(tmp, 'u')}`, `--screenshot=${pf}`, pathToFileURL(join(tmp, 'p.html')).href], { stdio: 'ignore', timeout: 60000 });
-    rmSync(tmp, { recursive: true, force: true });
+    spawnSync(chrome, ['--headless=new', '--disable-gpu', '--no-sandbox', '--hide-scrollbars', '--window-size=1200,630', `--user-data-dir=${join(tmp, 'u')}`, `--screenshot=${pf}`, pathToFileURL(join(tmp, 'p.html')).href], { stdio: 'ignore', timeout: 60000, env: { ...process.env, TMPDIR: tmp, TMP: tmp, TEMP: tmp } });
+    removeChromeScratch(tmp); rmSync(tmp, { recursive: true, force: true });
     const b = existsSync(pf) ? readFileSync(pf) : null;
     if (b && b.readUInt32BE(16) === 1200 && b.readUInt32BE(20) === 630) pngs++; else { failed++; console.log(`og: FAILED to make a 1200x630 PNG for ${p.rel}`); }
   }

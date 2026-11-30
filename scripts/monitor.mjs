@@ -23,6 +23,7 @@ import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { siteDir } from './preview.mjs';
+import { removeChromeScratch, exitOnSignal } from './chrome-scratch.mjs';
 
 const UA = 'LilacMonitor/0.1';
 const SECRET = /(sk-[A-Za-z0-9]{20,}|sk[-_](?:live|test)[-_][A-Za-z0-9]{10,}|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY|xox[baprs]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.)/g;
@@ -178,11 +179,12 @@ async function vitals(chromePath, root, pageList) {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`, tmp = mkdtempSync(join(tmpdir(), 'lilac-budget-')); chmodSync(tmp, 0o700);
   const udd = join(tmp, 'p'); mkdirSync(udd, { mode: 0o700 });
-  const chrome = spawn(chromePath, chromeFlags(udd), { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' });
+  const ctmp = join(tmp, 'chrome-tmp'); mkdirSync(ctmp, { mode: 0o700 }); // Chrome's own scratch (com.google.Chrome.*) lands inside tmp, not the user's TMPDIR (L-0033)
+  const chrome = spawn(chromePath, chromeFlags(udd), { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32', env: { ...process.env, TMPDIR: ctmp, TMP: ctmp, TEMP: ctmp } });
   chrome.on('error', () => {});
-  const done = () => { try { server.closeAllConnections?.(); server.close(); } catch {} try { process.kill(process.platform === 'win32' ? chrome.pid : -chrome.pid, 'SIGKILL'); } catch {} try { rmSync(tmp, { recursive: true, force: true }); } catch {} };
+  const done = () => { try { server.closeAllConnections?.(); server.close(); } catch {} try { process.kill(process.platform === 'win32' ? chrome.pid : -chrome.pid, 'SIGKILL'); } catch {} removeChromeScratch(tmp); try { rmSync(tmp, { recursive: true, force: true }); } catch {} };
   process.on('exit', done);
-  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(130));
+  exitOnSignal(() => chrome);
   const blocked = [];
   try {
     const listeners = new Set(); let id = 0; const pend = new Map(); let buf = '';

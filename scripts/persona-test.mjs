@@ -15,6 +15,7 @@ import { readdirSync, readFileSync, existsSync, statSync, mkdtempSync, rmSync, m
 import { join, resolve, extname, normalize, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
+import { removeChromeScratch } from './chrome-scratch.mjs';
 
 const args = process.argv.slice(2);
 const flag = (n, d = null) => { const i = args.indexOf(n); return i < 0 ? d : args[i + 1]; };
@@ -46,6 +47,7 @@ let chrome = null, server = null;
 const cleanup = () => {
   try { if (chrome?.pid) process.kill(-chrome.pid, 'SIGKILL'); } catch { try { chrome?.kill('SIGKILL'); } catch {} }
   try { server?.close(); server?.closeAllConnections?.(); } catch {}
+  if (tmp) removeChromeScratch(tmp);
   try { rmSync(tmp, { recursive: true, force: true }); } catch {}
 };
 const die = (code, msg) => { if (msg) console.error(msg); cleanup(); process.exit(code); };
@@ -75,7 +77,8 @@ const PORT = server.address().port, BASE = `http://127.0.0.1:${PORT}`;
 // ---------- Chrome + minimal CDP client ----------
 // shortcut: duplicated CDP client, merge with qa-browser.mjs later
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--hide-scrollbars', '--remote-debugging-port=0', `--user-data-dir=${join(tmp, 'u')}`, 'about:blank'], { stdio: 'ignore', detached: true });
+const ctmp = join(tmp, 'chrome-tmp'); mkdirSync(ctmp, { mode: 0o700 }); // Chrome's own scratch (com.google.Chrome.*) lands inside tmp, not the user's TMPDIR (L-0033)
+chrome = spawn(CHROME, ['--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--hide-scrollbars', '--remote-debugging-port=0', `--user-data-dir=${join(tmp, 'u')}`, 'about:blank'], { stdio: 'ignore', detached: true, env: { ...process.env, TMPDIR: ctmp, TMP: ctmp, TEMP: ctmp } });
 chrome.on('error', () => {});
 let DBG = 0;
 for (let i = 0; i < 100 && !DBG; i++) { try { DBG = Number(readFileSync(join(tmp, 'u', 'DevToolsActivePort'), 'utf8').split('\n')[0]); } catch {} if (!DBG) await sleep(150); }

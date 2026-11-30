@@ -12,6 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { scoped } from '../lib/safe-fs.mjs';
+import { removeChromeScratch } from './chrome-scratch.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2), cmd = args[0];
@@ -78,10 +79,10 @@ if (args.includes('--screenshots')) {
         const page = join(tmp, b + '.html'); scoped(tmp).write(b + '.html', `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${baseCss}\n${css}</style><body>${body}</body>`);
         for (const w of [375, 768, 1280]) {
           const png = join(shots, `${b}-${w}.png`);
-          try { execFileSync(CHROME, ['--headless=new', '--disable-gpu', ...(process.env.LILAC_CHROME_NO_SANDBOX === '1' ? ['--no-sandbox'] : []), '--hide-scrollbars', `--user-data-dir=${join(tmp, 'p')}`, `--window-size=${w},900`, `--screenshot=${png}`, pathToFileURL(page).href], { stdio: 'ignore', timeout: 30000 }); n++; } catch { console.log(`visual-regression: screenshot failed for ${b} at ${w}`); }
+          try { execFileSync(CHROME, ['--headless=new', '--disable-gpu', ...(process.env.LILAC_CHROME_NO_SANDBOX === '1' ? ['--no-sandbox'] : []), '--hide-scrollbars', `--user-data-dir=${join(tmp, 'p')}`, `--window-size=${w},900`, `--screenshot=${png}`, pathToFileURL(page).href], { stdio: 'ignore', timeout: 30000, env: { ...process.env, TMPDIR: tmp, TMP: tmp, TEMP: tmp } }); n++; } catch { console.log(`visual-regression: screenshot failed for ${b} at ${w}`); }
         }
       }
-    } finally { rmSync(tmp, { recursive: true, force: true }); }
+    } finally { removeChromeScratch(tmp); rmSync(tmp, { recursive: true, force: true }); }
     console.log(`visual-regression: ${n} screenshot(s) in ${shots}`);
   }
 }
